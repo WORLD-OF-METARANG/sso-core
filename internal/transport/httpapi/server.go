@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,8 @@ type Server struct {
 	web3           *application.Web3
 	profiles       *application.Profile
 	origin         string
+	browserOrigin  string
+	instance       string
 	secure         bool
 	log            *slog.Logger
 	limits         *limiter
@@ -36,6 +39,8 @@ type Server struct {
 
 func New(auth *application.Auth, web3 *application.Web3, profiles *application.Profile, origin string, secure bool, logger *slog.Logger, trustedProxies ...netip.Prefix) http.Handler {
 	s := &Server{auth: auth, web3: web3, profiles: profiles, origin: origin, secure: secure, log: logger, limits: &limiter{entries: make(map[string]rateState)}}
+	s.browserOrigin = canonicalOrigin(origin)
+	s.instance, _ = os.Hostname()
 	s.csrfKey = append([]byte(nil), auth.SigningKey...)
 	if len(s.csrfKey) == 0 {
 		s.csrfKey = make([]byte, 32)
@@ -500,13 +505,17 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
 			origin := r.Header.Get("Origin")
+			sameOrigin := s.matchesOrigin(origin)
+			fetchSite := r.Header.Get("Sec-Fetch-Site")
 			crossOriginAPI := strings.HasPrefix(r.URL.Path, "/api/") && allowedCORSOrigin(origin) && r.Header.Get("Authorization") != "" && !s.hasBrowserCookie(r) && r.Method == http.MethodPost
-			if !crossOriginAPI && ((origin != "" && origin != s.origin) || (r.Header.Get("Sec-Fetch-Site") == "cross-site")) {
+			if !crossOriginAPI && ((origin != "" && !sameOrigin) || fetchSite == "cross-site") {
+				s.logOriginRejection(w, r, origin, fetchSite, "origin_or_fetch_site", sameOrigin)
 				respond(w, 403, map[string]string{"message": "درخواست از مبدأ مجاز نیست."})
 				return
 			}
 			// Browser cookie requests require an explicit same-origin check. CLI bearer requests do not.
-			if !isLegacyWeb(r.URL.Path) && s.hasBrowserCookie(r) && r.Header.Get("Authorization") == "" && origin != s.origin {
+			if !isLegacyWeb(r.URL.Path) && s.hasBrowserCookie(r) && r.Header.Get("Authorization") == "" && !sameOrigin {
+				s.logOriginRejection(w, r, origin, fetchSite, "browser_cookie_origin_required", sameOrigin)
 				respond(w, 403, map[string]string{"message": "مبدأ درخواست مشخص نیست؛ صفحه را تازه‌سازی کنید و دوباره تلاش کنید."})
 				return
 			}

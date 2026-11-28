@@ -168,7 +168,7 @@ func (s *Server) legacyCSRF(w http.ResponseWriter, r *http.Request, in map[strin
 	if r.Method == "GET" || r.Method == "HEAD" {
 		return true
 	}
-	if r.Header.Get("Sec-Fetch-Site") == "same-origin" && (r.Header.Get("Origin") == "" || r.Header.Get("Origin") == s.origin) {
+	if r.Header.Get("Sec-Fetch-Site") == "same-origin" && (r.Header.Get("Origin") == "" || s.matchesOrigin(r.Header.Get("Origin"))) {
 		return true
 	}
 	supplied := r.Header.Get("X-CSRF-TOKEN")
@@ -405,7 +405,7 @@ func filterLegacyInput(path string, in map[string]any) map[string]any {
 }
 
 func (s *Server) legacyBack(r *http.Request) string {
-	if u, err := url.Parse(r.Referer()); err == nil && u.Scheme+"://"+u.Host == s.origin {
+	if u, err := url.Parse(r.Referer()); err == nil && s.matchesOrigin(u.Scheme+"://"+u.Host) {
 		return u.String()
 	}
 	return s.origin

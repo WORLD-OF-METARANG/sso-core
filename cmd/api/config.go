@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	mailadapter "github.com/iranpsc/SSO-Paradise-Supply-Chain-Go/internal/infrastructure/mail"
+	"github.com/iranpsc/SSO-Paradise-Supply-Chain-Go/internal/transport/httpapi"
 	"net/url"
 	"os"
 	"strings"
@@ -17,7 +18,7 @@ func validateEnvironment() error {
 	}
 	raw := strings.TrimRight(env("PUBLIC_URL", "http://localhost:3000"), "/")
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
+	if err != nil || !httpapi.ValidBrowserOrigin(raw) {
 		return errors.New("PUBLIC_URL must be an http(s) origin")
 	}
 	if mode == "development" {

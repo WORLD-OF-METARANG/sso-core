@@ -280,39 +280,28 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 		}
 		peer = s.clientIP(peer, r.Header.Get("X-Forwarded-For"))
 		failureKey := strings.ToLower(strings.TrimSpace(username)) + "\x00" + peer
-		failures, hasFailureLimiter := s.auth.Accounts.(application.LoginAttemptLimiter)
-		if hasFailureLimiter {
-			retry, e := failures.LoginRetry(r.Context(), failureKey, time.Now())
-			if e != nil {
-				s.fail(w, e)
-				return
-			}
-			if retry > 0 {
-				w.Header().Set("Retry-After", strconv.Itoa(int((retry+time.Second-1)/time.Second)))
-				rateFailure(w, r)
-				return
-			}
+		finish, retry, limitErr := s.reserveLoginAttempt(r.Context(), failureKey)
+		if limitErr != nil {
+			s.fail(w, limitErr)
+			return
+		}
+		if retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int((retry+time.Second-1)/time.Second)))
+			rateFailure(w, r)
+			return
 		}
 		user, authErr := s.auth.AuthenticatePassword(r.Context(), username, password)
+		if e := finishLoginAttempt(r.Context(), finish, authErr); e != nil {
+			s.fail(w, e)
+			return
+		}
 		if authErr != nil {
 			if errors.Is(authErr, domain.ErrCredentials) {
-				if hasFailureLimiter {
-					if e := failures.FailedLogin(r.Context(), failureKey, time.Now()); e != nil {
-						s.fail(w, e)
-						return
-					}
-				}
 				s.oauthError(w, application.OAuthInvalidGrant, r)
 			} else {
 				s.fail(w, authErr)
 			}
 			return
-		}
-		if hasFailureLimiter {
-			if e := failures.ClearFailedLogins(r.Context(), failureKey); e != nil {
-				s.fail(w, e)
-				return
-			}
 		}
 		result, err := s.auth.OAuth.PasswordAccess(r.Context(), client, user.ID)
 		if err != nil {

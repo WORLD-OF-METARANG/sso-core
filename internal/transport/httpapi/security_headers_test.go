@@ -27,7 +27,7 @@ func TestSecurityHeadersAndHTTPS(t *testing.T) {
 }
 
 func TestCORSAllowlistAndPreflight(t *testing.T) {
-	s := &Server{origin: "http://localhost:3000"}
+	s := &Server{browserOrigin: canonicalOrigin("http://localhost:3000")}
 	for _, tc := range []struct {
 		origin, method, headers string
 		status                  int

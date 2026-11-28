@@ -16,7 +16,7 @@ func migrateUserIdentity(ctx context.Context, conn *sql.Conn) error {
 		return err
 	}
 	if applied > 0 {
-		return nil
+		return migrateLoginAttempts(ctx, conn)
 	}
 	var nameExists, usernameExists int
 	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='users' AND column_name='name'`).Scan(&nameExists); err != nil {
@@ -44,6 +44,8 @@ func migrateUserIdentity(ctx context.Context, conn *sql.Conn) error {
 			return fmt.Errorf("remove users.username: %w", err)
 		}
 	}
-	_, err := conn.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(14,?)`, stamp(time.Now()))
-	return err
+	if _, err := conn.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(14,?)`, stamp(time.Now())); err != nil {
+		return err
+	}
+	return migrateLoginAttempts(ctx, conn)
 }

@@ -220,40 +220,29 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	peer = s.clientIP(peer, r.Header.Get("X-Forwarded-For"))
 	failureKey := strings.ToLower(strings.TrimSpace(identifier)) + "\x00" + peer
-	failures, hasFailureLimiter := s.auth.Accounts.(application.LoginAttemptLimiter)
-	if hasFailureLimiter {
-		retry, e := failures.LoginRetry(r.Context(), failureKey, time.Now())
-		if e != nil {
-			s.fail(w, e)
-			return
-		}
-		if retry > 0 {
-			seconds := int((retry + time.Second - 1) / time.Second)
-			message := fmt.Sprintf("تعداد تلاش های ناموفق زیاد بود . لطفا بعد از %d ثانیه ی دیگر تلاش کنید .", seconds)
-			respond(w, 429, map[string]any{"message": message, "errors": map[string][]string{"email": {message}}})
-			return
-		}
+	finish, retry, limitErr := s.reserveLoginAttempt(r.Context(), failureKey)
+	if limitErr != nil {
+		s.fail(w, limitErr)
+		return
+	}
+	if retry > 0 {
+		seconds := int((retry + time.Second - 1) / time.Second)
+		message := fmt.Sprintf("تعداد تلاش های ناموفق زیاد بود . لطفا بعد از %d ثانیه ی دیگر تلاش کنید .", seconds)
+		respond(w, 429, map[string]any{"message": message, "errors": map[string][]string{"email": {message}}})
+		return
 	}
 	loggedIn, t, err := s.auth.LoginRemember(r.Context(), identifier, password, remember)
+	if e := finishLoginAttempt(r.Context(), finish, err); e != nil {
+		s.fail(w, e)
+		return
+	}
 	if err != nil {
-		if hasFailureLimiter && errors.Is(err, domain.ErrCredentials) {
-			if e := failures.FailedLogin(r.Context(), failureKey, time.Now()); e != nil {
-				s.fail(w, e)
-				return
-			}
-		}
 		if errors.Is(err, domain.ErrCredentials) {
 			respond(w, http.StatusUnauthorized, map[string]string{"message": "Invalid credentials"})
 		} else {
 			s.fail(w, err)
 		}
 		return
-	}
-	if hasFailureLimiter {
-		if e := failures.ClearFailedLogins(r.Context(), failureKey); e != nil {
-			s.fail(w, e)
-			return
-		}
 	}
 	if remember {
 		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.RememberSessionTTL().Seconds())})

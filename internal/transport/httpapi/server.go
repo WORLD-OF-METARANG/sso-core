@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,8 @@ type Server struct {
 	web3           *application.Web3
 	profiles       *application.Profile
 	origin         string
+	browserOrigin  string
+	instance       string
 	secure         bool
 	log            *slog.Logger
 	limits         *limiter
@@ -36,6 +39,8 @@ type Server struct {
 
 func New(auth *application.Auth, web3 *application.Web3, profiles *application.Profile, origin string, secure bool, logger *slog.Logger, trustedProxies ...netip.Prefix) http.Handler {
 	s := &Server{auth: auth, web3: web3, profiles: profiles, origin: origin, secure: secure, log: logger, limits: &limiter{entries: make(map[string]rateState)}}
+	s.browserOrigin = canonicalOrigin(origin)
+	s.instance, _ = os.Hostname()
 	s.csrfKey = append([]byte(nil), auth.SigningKey...)
 	if len(s.csrfKey) == 0 {
 		s.csrfKey = make([]byte, 32)
@@ -220,40 +225,29 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	peer = s.clientIP(peer, r.Header.Get("X-Forwarded-For"))
 	failureKey := strings.ToLower(strings.TrimSpace(identifier)) + "\x00" + peer
-	failures, hasFailureLimiter := s.auth.Accounts.(application.LoginAttemptLimiter)
-	if hasFailureLimiter {
-		retry, e := failures.LoginRetry(r.Context(), failureKey, time.Now())
-		if e != nil {
-			s.fail(w, e)
-			return
-		}
-		if retry > 0 {
-			seconds := int((retry + time.Second - 1) / time.Second)
-			message := fmt.Sprintf("تعداد تلاش های ناموفق زیاد بود . لطفا بعد از %d ثانیه ی دیگر تلاش کنید .", seconds)
-			respond(w, 429, map[string]any{"message": message, "errors": map[string][]string{"email": {message}}})
-			return
-		}
+	finish, retry, limitErr := s.reserveLoginAttempt(r.Context(), failureKey)
+	if limitErr != nil {
+		s.fail(w, limitErr)
+		return
+	}
+	if retry > 0 {
+		seconds := int((retry + time.Second - 1) / time.Second)
+		message := fmt.Sprintf("تعداد تلاش های ناموفق زیاد بود . لطفا بعد از %d ثانیه ی دیگر تلاش کنید .", seconds)
+		respond(w, 429, map[string]any{"message": message, "errors": map[string][]string{"email": {message}}})
+		return
 	}
 	loggedIn, t, err := s.auth.LoginRemember(r.Context(), identifier, password, remember)
+	if e := finishLoginAttempt(r.Context(), finish, err); e != nil {
+		s.fail(w, e)
+		return
+	}
 	if err != nil {
-		if hasFailureLimiter && errors.Is(err, domain.ErrCredentials) {
-			if e := failures.FailedLogin(r.Context(), failureKey, time.Now()); e != nil {
-				s.fail(w, e)
-				return
-			}
-		}
 		if errors.Is(err, domain.ErrCredentials) {
 			respond(w, http.StatusUnauthorized, map[string]string{"message": "Invalid credentials"})
 		} else {
 			s.fail(w, err)
 		}
 		return
-	}
-	if hasFailureLimiter {
-		if e := failures.ClearFailedLogins(r.Context(), failureKey); e != nil {
-			s.fail(w, e)
-			return
-		}
 	}
 	if remember {
 		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.RememberSessionTTL().Seconds())})
@@ -511,13 +505,17 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
 			origin := r.Header.Get("Origin")
+			sameOrigin := s.matchesOrigin(origin)
+			fetchSite := r.Header.Get("Sec-Fetch-Site")
 			crossOriginAPI := strings.HasPrefix(r.URL.Path, "/api/") && allowedCORSOrigin(origin) && r.Header.Get("Authorization") != "" && !s.hasBrowserCookie(r) && r.Method == http.MethodPost
-			if !crossOriginAPI && ((origin != "" && origin != s.origin) || (r.Header.Get("Sec-Fetch-Site") == "cross-site")) {
+			if !crossOriginAPI && ((origin != "" && !sameOrigin) || fetchSite == "cross-site") {
+				s.logOriginRejection(w, r, origin, fetchSite, "origin_or_fetch_site", sameOrigin)
 				respond(w, 403, map[string]string{"message": "درخواست از مبدأ مجاز نیست."})
 				return
 			}
 			// Browser cookie requests require an explicit same-origin check. CLI bearer requests do not.
-			if !isLegacyWeb(r.URL.Path) && s.hasBrowserCookie(r) && r.Header.Get("Authorization") == "" && origin != s.origin {
+			if !isLegacyWeb(r.URL.Path) && s.hasBrowserCookie(r) && r.Header.Get("Authorization") == "" && !sameOrigin {
+				s.logOriginRejection(w, r, origin, fetchSite, "browser_cookie_origin_required", sameOrigin)
 				respond(w, 403, map[string]string{"message": "مبدأ درخواست مشخص نیست؛ صفحه را تازه‌سازی کنید و دوباره تلاش کنید."})
 				return
 			}

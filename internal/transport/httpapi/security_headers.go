@@ -31,7 +31,8 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 	}
 	w.Header().Add("Vary", "Origin")
 	origin := r.Header.Get("Origin")
-	if origin == "" || (!allowedCORSOrigin(origin) && origin != s.origin) {
+	sameOrigin := s.matchesOrigin(origin)
+	if origin == "" || (!allowedCORSOrigin(origin) && !sameOrigin) {
 		return false
 	}
 	w.Header().Set("Access-Control-Allow-Origin", origin)
@@ -41,7 +42,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Add("Vary", "Access-Control-Request-Method")
 	w.Header().Add("Vary", "Access-Control-Request-Headers")
 	method := r.Header.Get("Access-Control-Request-Method")
-	if method != "GET" && method != "POST" && !(origin == s.origin && (method == "PUT" || method == "PATCH" || method == "DELETE")) {
+	if method != "GET" && method != "POST" && !(sameOrigin && (method == "PUT" || method == "PATCH" || method == "DELETE")) {
 		w.WriteHeader(http.StatusForbidden)
 		return true
 	}

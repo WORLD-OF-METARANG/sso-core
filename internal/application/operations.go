@@ -35,10 +35,19 @@ type RateLimiter interface {
 type NamedRateLimiter interface {
 	CheckBudget(context.Context, string, int, time.Time) (RateDecision, error)
 }
+type LoginAttemptOutcome uint8
+
+const (
+	LoginAttemptAborted LoginAttemptOutcome = iota
+	LoginAttemptFailed
+	LoginAttemptSucceeded
+)
+
+// FinishLoginAttempt settles one reservation and must be called at most once.
+type FinishLoginAttempt func(context.Context, time.Time, LoginAttemptOutcome) error
+
 type LoginAttemptLimiter interface {
-	LoginRetry(context.Context, string, time.Time) (time.Duration, error)
-	FailedLogin(context.Context, string, time.Time) error
-	ClearFailedLogins(context.Context, string) error
+	ReserveLoginAttempt(context.Context, string, time.Time) (FinishLoginAttempt, time.Duration, error)
 }
 type LegacyPasswordResetActions interface {
 	ResetLegacyPassword(context.Context, string, string, string, time.Time) error

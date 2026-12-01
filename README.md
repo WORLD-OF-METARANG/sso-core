@@ -1,4 +1,4 @@
-# Paradise Supply Chain SSO — Go Backend
+# Paradise Supply Chain SSO — Go Backend 
 
 Go-based identity and single sign-on service, designed to interoperate with the sibling Laravel SSO and its Passport conventions. The Persian RTL user interface is maintained separately in [SSO-Paradise-Supply-Chain-Go-Front](https://github.com/iranpsc/SSO-Paradise-Supply-Chain-Go-Front). No Node.js installation or frontend checkout is needed to build, test or deploy this backend.
 

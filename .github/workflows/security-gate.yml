@@ -1,5 +1,3 @@
-# Copy this file to `.github/workflows/security-gate.yml` in any iranpsc repository.
-# این فایل را در مسیر `.github/workflows/security-gate.yml` مخزن هدف کپی کنید.
 name: Security Gate
 
 on:
@@ -21,4 +19,7 @@ jobs:
       enable_ai_review: true
       primary_model: "gemini-3.8-flash"
       fallback_model: "gemini-2.5-flash"
-    secrets: inherit
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      STAGING_SCANNER_HEADER: ${{ secrets.STAGING_SCANNER_HEADER }}
+      STAGING_BOT_AUTH_JSON: ${{ secrets.STAGING_BOT_AUTH_JSON }}

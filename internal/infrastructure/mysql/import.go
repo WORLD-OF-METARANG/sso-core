@@ -477,7 +477,7 @@ func (s *Store) ImportLaravelWithOptions(ctx context.Context, source *sql.DB, me
 			}
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE code_sequence SET value=? WHERE id=1`, maxCode); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE code_sequence SET value=GREATEST(value,?) WHERE id=1`, maxCode); err != nil {
 		return report, err
 	}
 	var personalID int64

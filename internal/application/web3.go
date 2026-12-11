@@ -216,6 +216,17 @@ func (w *Web3) Link(ctx context.Context, user domain.User, address, signature st
 	if !security.VerifyWalletSignature(address, strings.TrimSpace(signature), message) {
 		return "", ErrWeb3Signature
 	}
+	return w.linkVerifiedWallet(ctx, user, address)
+}
+
+func (w *Web3) linkVerifiedWallet(ctx context.Context, user domain.User, address string) (string, error) {
+	registered, code, err := w.Registry.LookupRegistration(ctx, address)
+	if err != nil || (registered && code == "") {
+		return "", ErrWeb3Upstream
+	}
+	if registered && (user.Code == nil || *user.Code != code) {
+		return "", ErrWalletLinked
+	}
 	return w.Wallets.AttachWallet(ctx, user.ID, address)
 }
 
@@ -243,7 +254,7 @@ func (w *Web3) Verify(ctx context.Context, address, signature string, current *d
 		return out, ErrWeb3Signature
 	}
 	if current != nil {
-		result, err := w.Wallets.AttachWallet(ctx, current.ID, address)
+		result, err := w.linkVerifiedWallet(ctx, *current, address)
 		if err != nil {
 			return out, err
 		}

@@ -24,3 +24,29 @@ func migrateMemberCodeFloor(ctx context.Context, conn *sql.Conn) error {
 	}
 	return migrateArchiveNames(ctx, conn)
 }
+
+func migrateMemberCodeSequence(ctx context.Context, conn *sql.Conn) error {
+	var applied int
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version=16`).Scan(&applied); err != nil || applied != 0 {
+		return err
+	}
+	// Existing installations may have assigned codes above the stored counter.
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT IGNORE INTO code_sequence(id,value) VALUES(1,1999999)`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE code_sequence
+		SET value=GREATEST(value,1999999,COALESCE(
+			(SELECT MAX(CAST(SUBSTRING(code,4) AS UNSIGNED)) FROM users WHERE code REGEXP '^hm-[0-9]+$'),0))
+		WHERE id=1`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(16,?)`, stamp(time.Now())); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

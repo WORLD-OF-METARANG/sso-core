@@ -327,6 +327,16 @@ func TestWeb3LinkRejectsWhenAlreadyConnected(t *testing.T) {
 // web3Link runs the whole link flow for an authenticated cookie.
 func web3Link(t *testing.T, f *web3Fixture, cookie *http.Cookie, priv *btcec.PrivateKey, address string) {
 	t.Helper()
+	nonce := web3LinkNonce(t, f, cookie, address)
+	payload := `{"address":"` + address + `","signature":"` + web3Sign(t, priv, nonce) + `"}`
+	w := request(f.handler, "POST", "/api/web3/link", payload, "http://localhost:3000", cookie)
+	if w.Code != 200 {
+		t.Fatalf("link %d %s", w.Code, w.Body.String())
+	}
+}
+
+func web3LinkNonce(t *testing.T, f *web3Fixture, cookie *http.Cookie, address string) string {
+	t.Helper()
 	w := request(f.handler, "GET", "/api/web3/link/nonce?address="+address, "", "", cookie)
 	if w.Code != 200 {
 		t.Fatalf("link nonce %d %s", w.Code, w.Body.String())
@@ -334,12 +344,10 @@ func web3Link(t *testing.T, f *web3Fixture, cookie *http.Cookie, priv *btcec.Pri
 	var nonce struct {
 		Nonce string `json:"nonce"`
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &nonce)
-	payload := `{"address":"` + address + `","signature":"` + web3Sign(t, priv, nonce.Nonce) + `"}`
-	w = request(f.handler, "POST", "/api/web3/link", payload, "http://localhost:3000", cookie)
-	if w.Code != 200 {
-		t.Fatalf("link %d %s", w.Code, w.Body.String())
+	if err := json.Unmarshal(w.Body.Bytes(), &nonce); err != nil || nonce.Nonce == "" {
+		t.Fatalf("invalid link nonce response %s: %v", w.Body.String(), err)
 	}
+	return nonce.Nonce
 }
 
 func TestWeb3LoginSignatureCannotLink(t *testing.T) {
@@ -385,12 +393,89 @@ func TestWeb3VerifyLinksForAuthenticatedUser(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "کیف پول با موفقیت متصل شد.") {
 		t.Fatalf("got %d %s", w.Code, w.Body.String())
 	}
-	if f.reg.calls != 0 {
-		t.Fatal("metarang consulted for an authenticated link")
+	if f.reg.calls != 1 || f.reg.last != address {
+		t.Fatal("metarang was not consulted for the authenticated link")
 	}
 	owner := web3User(t, f, address)
 	if owner.ID != me.ID {
 		t.Fatalf("wallet linked to %d, want %d", owner.ID, me.ID)
+	}
+}
+
+func TestWeb3AuthenticatedLinksEnforceMetarangRegistration(t *testing.T) {
+	for _, path := range []string{"link", "verify"} {
+		t.Run(path, func(t *testing.T) {
+			for _, tc := range []struct {
+				name       string
+				registered bool
+				matches    bool
+				lookupErr  error
+				status     int
+			}{
+				{name: "matching member", registered: true, matches: true, status: http.StatusOK},
+				{name: "different member", registered: true, status: http.StatusUnprocessableEntity},
+				{name: "lookup failure", lookupErr: errBoom, status: http.StatusBadGateway},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					f := web3Server(t)
+					ctx := context.Background()
+					cookie := registerVerified(t, f.handler, f.auth, f.mail, "member", "member@example.com")
+					user, err := f.auth.Authenticate(ctx, cookie.Value)
+					if err != nil || user.Code == nil {
+						t.Fatalf("expected a signed-in member with a code: %v", err)
+					}
+					f.reg.registered, f.reg.err = tc.registered, tc.lookupErr
+					f.reg.code = "hm-9999999"
+					if tc.matches {
+						f.reg.code = *user.Code
+					}
+
+					priv, address := web3Key(t)
+					var nonce string
+					if path == "link" {
+						nonce = web3LinkNonce(t, f, cookie, address)
+					} else {
+						nonce = web3Nonce(t, f, address, nil)
+					}
+
+					wantWallet := address
+					if tc.status != http.StatusOK {
+						// Another link can be saved after this request gets its nonce.
+						_, wantWallet = web3Key(t)
+						result, err := f.db.AttachWallet(ctx, user.ID, wantWallet)
+						if err != nil || result != domain.WalletLinkSuccess {
+							t.Fatalf("could not seed existing wallet: %q, %v", result, err)
+						}
+					}
+
+					signature := web3Sign(t, priv, nonce)
+					var response *httptest.ResponseRecorder
+					if path == "link" {
+						payload := `{"address":"` + address + `","signature":"` + signature + `"}`
+						response = request(f.handler, "POST", "/api/web3/link", payload, "http://localhost:3000", cookie)
+					} else {
+						response = web3Verify(t, f, address, signature, cookie)
+					}
+					if response.Code != tc.status {
+						t.Fatalf("got %d, want %d: %s", response.Code, tc.status, response.Body.String())
+					}
+					if f.reg.calls != 1 || f.reg.last != address {
+						t.Fatal("expected a Metarang lookup for the submitted wallet")
+					}
+					if wallet, err := f.db.WalletOf(ctx, user.ID); err != nil || wallet != wantWallet {
+						t.Fatalf("got stored wallet %q, want %q: %v", wallet, wantWallet, err)
+					}
+					if tc.status != http.StatusOK {
+						if response.Code == http.StatusUnprocessableEntity && !strings.Contains(response.Body.String(), application.ErrWalletLinked.Error()) {
+							t.Fatalf("expected Metarang ownership rejection: %s", response.Body.String())
+						}
+						if taken, err := f.db.WalletTaken(ctx, address); err != nil || taken {
+							t.Fatalf("rejected wallet must remain unlinked: taken=%t, %v", taken, err)
+						}
+					}
+				})
+			}
+		})
 	}
 }
 
@@ -480,11 +565,12 @@ func TestWeb3ExistingWalletSkipsMetarang(t *testing.T) {
 	}
 	priv, address := web3Key(t)
 	web3Link(t, f, cookie, priv, address)
+	callsBeforeLogin := f.reg.calls
 	out := web3Verify(t, f, address, web3Sign(t, priv, web3Nonce(t, f, address, nil)), nil)
 	if out.Code != 200 {
 		t.Fatalf("verify %d %s", out.Code, out.Body.String())
 	}
-	if f.reg.calls != 0 {
+	if f.reg.calls != callsBeforeLogin {
 		t.Fatal("metarang consulted for a known wallet")
 	}
 	if owner := web3User(t, f, address); owner.ID != me.ID {

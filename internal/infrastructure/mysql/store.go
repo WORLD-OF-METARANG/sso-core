@@ -223,11 +223,12 @@ func (s *Store) SaveAction(ctx context.Context, id int64, kind, hash, email stri
 }
 
 func nextMemberCode(ctx context.Context, tx *sql.Tx) (string, error) {
-	var nextValue int64
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(CAST(SUBSTRING(code,4) AS UNSIGNED)),1999999)+1 FROM users WHERE code REGEXP '^hm-[0-9]+$'`).Scan(&nextValue); err != nil {
+	// Increment the counter under its row lock before reading the allocated value.
+	if _, err := tx.ExecContext(ctx, `UPDATE code_sequence SET value=value+1 WHERE id=1`); err != nil {
 		return "", err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO code_sequence(id,value) VALUES(1,?) ON DUPLICATE KEY UPDATE value=VALUES(value)`, nextValue); err != nil {
+	var nextValue int64
+	if err := tx.QueryRowContext(ctx, `SELECT value FROM code_sequence WHERE id=1`).Scan(&nextValue); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("hm-%d", nextValue), nil
@@ -239,23 +240,16 @@ func (s *Store) VerifyEmail(ctx context.Context, id int64, hash string, now time
 		return err
 	}
 	defer tx.Rollback()
-	var email string
-	err = tx.QueryRowContext(ctx, `SELECT a.email FROM actions a JOIN users u ON u.id=a.user_id AND u.email=a.email
-		WHERE a.user_id=? AND a.kind='verify' AND a.token_hash=? AND a.expires_at>? FOR UPDATE`, id, hash, stamp(now)).Scan(&email)
+	var code sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT u.code FROM actions a JOIN users u ON u.id=a.user_id AND u.email=a.email
+		WHERE a.user_id=? AND a.kind='verify' AND a.token_hash=? AND a.expires_at>? FOR UPDATE`, id, hash, stamp(now)).Scan(&code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrToken
 	}
 	if err != nil {
 		return err
 	}
-	code, err := nextMemberCode(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE users SET email_verified_at=?,code=COALESCE(code,?) WHERE id=?", stamp(now), code, id); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, "DELETE FROM actions WHERE user_id=? AND kind='verify'", id); err != nil {
+	if err = saveEmailVerification(ctx, tx, id, code, now); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -445,7 +439,8 @@ func (s *Store) VerifySignedEmail(ctx context.Context, id int64, email string, n
 	defer tx.Rollback()
 	var verified sql.NullTime
 	var stored string
-	if err = tx.QueryRowContext(ctx, `SELECT email,email_verified_at FROM users WHERE id=? FOR UPDATE`, id).Scan(&stored, &verified); err != nil {
+	var code sql.NullString
+	if err = tx.QueryRowContext(ctx, `SELECT email,email_verified_at,code FROM users WHERE id=? FOR UPDATE`, id).Scan(&stored, &verified, &code); err != nil {
 		return err
 	}
 	if stored != email {
@@ -454,15 +449,23 @@ func (s *Store) VerifySignedEmail(ctx context.Context, id int64, email string, n
 	if verified.Valid {
 		return nil
 	}
-	code, err := nextMemberCode(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, `UPDATE users SET email_verified_at=?,code=COALESCE(code,?) WHERE id=?`, stamp(now), code, id); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM actions WHERE user_id=? AND kind='verify'`, id); err != nil {
+	if err = saveEmailVerification(ctx, tx, id, code, now); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+func saveEmailVerification(ctx context.Context, tx *sql.Tx, id int64, code sql.NullString, now time.Time) error {
+	if !code.Valid {
+		next, err := nextMemberCode(ctx, tx)
+		if err != nil {
+			return err
+		}
+		code = sql.NullString{String: next, Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET email_verified_at=?,code=? WHERE id=?`, stamp(now), code, id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM actions WHERE user_id=? AND kind='verify'`, id)
+	return err
 }

@@ -14,8 +14,11 @@ const loginAttemptWindow = time.Minute
 
 func migrateLoginAttempts(ctx context.Context, conn *sql.Conn) error {
 	var applied int
-	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version=15`).Scan(&applied); err != nil || applied != 0 {
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version=15`).Scan(&applied); err != nil {
 		return err
+	}
+	if applied != 0 {
+		return migrateMemberCodeSequence(ctx, conn)
 	}
 	var exists int
 	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='rate_limits' AND column_name='login_generation'`).Scan(&exists); err != nil {
@@ -26,8 +29,10 @@ func migrateLoginAttempts(ctx context.Context, conn *sql.Conn) error {
 			return err
 		}
 	}
-	_, err := conn.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(15,?)`, stamp(time.Now()))
-	return err
+	if _, err := conn.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(15,?)`, stamp(time.Now())); err != nil {
+		return err
+	}
+	return migrateMemberCodeSequence(ctx, conn)
 }
 
 func (s *Store) ReserveLoginAttempt(ctx context.Context, key string, now time.Time) (application.FinishLoginAttempt, time.Duration, error) {

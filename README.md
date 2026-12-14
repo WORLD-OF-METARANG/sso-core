@@ -4,7 +4,7 @@ Go-based identity and single sign-on service, designed to interoperate with the 
 
 > **Security:** This is a public source repository, not a place to publish credentials, production configuration, customer records, private signing keys, or vulnerability details. See [SECURITY.md](SECURITY.md).
 
-## Contents
+## Contents 
 
 - [Capabilities](#capabilities)
 - [Technology stack and project boundaries](#technology-stack-and-project-boundaries)

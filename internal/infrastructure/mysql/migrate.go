@@ -85,31 +85,31 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		}
 	}
 	// Preflight every narrowing conversion before changing any existing data.
-	lengths := map[string]map[string]int{
-		"users":    {"password_hash": 255, "code": 32, "referral": 32},
-		"sessions": {"token_hash": 64}, "actions": {"token_hash": 64, "kind": 6},
-		"wallets": {"address": 42}, "challenges": {"key": 100},
-		"media":              {"kind": 20, "content_type": 32},
-		"session_attributes": {"token_hash": 64, "name": 32}, "registration_callbacks": {"url": 2048},
-	}
-	for table, cols := range lengths {
-		for col, max := range cols {
-			var count int
-			tableName, e := QuoteIdentifier(table)
-			if e != nil {
-				return e
-			}
-			columnName, e := QuoteIdentifier(col)
-			if e != nil {
-				return e
-			}
-			query := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE CHAR_LENGTH(%s)>?", tableName, columnName) // #nosec G202 -- both identifiers are validated from fixed migration metadata.
-			if err = conn.QueryRowContext(ctx, query, max).Scan(&count); err != nil {
-				return err
-			}
-			if count > 0 {
-				return fmt.Errorf("migration blocked: %s.%s has %d values exceeding %d characters", table, col, count, max)
-			}
+	for _, check := range []struct {
+		column string
+		query  string
+		max    int
+	}{
+		{"users.password_hash", "SELECT COUNT(*) FROM users WHERE CHAR_LENGTH(`password_hash`)>?", 255},
+		{"users.code", "SELECT COUNT(*) FROM users WHERE CHAR_LENGTH(`code`)>?", 32},
+		{"users.referral", "SELECT COUNT(*) FROM users WHERE CHAR_LENGTH(`referral`)>?", 32},
+		{"sessions.token_hash", "SELECT COUNT(*) FROM sessions WHERE CHAR_LENGTH(`token_hash`)>?", 64},
+		{"actions.token_hash", "SELECT COUNT(*) FROM actions WHERE CHAR_LENGTH(`token_hash`)>?", 64},
+		{"actions.kind", "SELECT COUNT(*) FROM actions WHERE CHAR_LENGTH(`kind`)>?", 6},
+		{"wallets.address", "SELECT COUNT(*) FROM wallets WHERE CHAR_LENGTH(`address`)>?", 42},
+		{"challenges.key", "SELECT COUNT(*) FROM challenges WHERE CHAR_LENGTH(`key`)>?", 100},
+		{"media.kind", "SELECT COUNT(*) FROM media WHERE CHAR_LENGTH(`kind`)>?", 20},
+		{"media.content_type", "SELECT COUNT(*) FROM media WHERE CHAR_LENGTH(`content_type`)>?", 32},
+		{"session_attributes.token_hash", "SELECT COUNT(*) FROM session_attributes WHERE CHAR_LENGTH(`token_hash`)>?", 64},
+		{"session_attributes.name", "SELECT COUNT(*) FROM session_attributes WHERE CHAR_LENGTH(`name`)>?", 32},
+		{"registration_callbacks.url", "SELECT COUNT(*) FROM registration_callbacks WHERE CHAR_LENGTH(`url`)>?", 2048},
+	} {
+		var count int
+		if err = conn.QueryRowContext(ctx, check.query, check.max).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("migration blocked: %s has %d values exceeding %d characters", check.column, count, check.max)
 		}
 	}
 	// Load and validate legacy JSON before DDL. Keep it as an audit archive;

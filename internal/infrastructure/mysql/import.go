@@ -328,7 +328,7 @@ func (s *Store) ImportLaravelWithOptions(ctx context.Context, source *sql.DB, me
 			rows.Close()
 			return report, fmt.Errorf("media %d exceeds %d bytes", id, limit)
 		}
-		data, e := os.ReadFile(absPath)
+		data, e := os.ReadFile(absPath) // #nosec G304 -- absPath is required to remain under the validated media root above.
 		if e != nil {
 			rows.Close()
 			return report, e

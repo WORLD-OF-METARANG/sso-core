@@ -29,7 +29,7 @@ type accessClaims struct {
 }
 
 func LoadJWT(path string, create bool) (JWT, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := readPrivateFile(path)
 	if errors.Is(err, os.ErrNotExist) && create {
 		key, e := rsa.GenerateKey(rand.Reader, 3072)
 		if e != nil {
@@ -38,21 +38,16 @@ func LoadJWT(path string, create bool) (JWT, error) {
 		if e = os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 			return JWT{}, e
 		}
-		out, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		encoded := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+		e = createPrivateFile(path, encoded)
 		if errors.Is(e, os.ErrExist) {
 			return LoadJWT(path, false)
 		}
 		if e != nil {
 			return JWT{}, e
 		}
-		encoded := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
-		_, e = out.Write(encoded)
-		closeErr := out.Close()
 		if e != nil {
 			return JWT{}, e
-		}
-		if closeErr != nil {
-			return JWT{}, closeErr
 		}
 		return JWT{key}, nil
 	}

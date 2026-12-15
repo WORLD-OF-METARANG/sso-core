@@ -95,7 +95,15 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	for table, cols := range lengths {
 		for col, max := range cols {
 			var count int
-			query := fmt.Sprintf("SELECT COUNT(*) FROM `%s` WHERE CHAR_LENGTH(`%s`)>?", table, col)
+			tableName, e := QuoteIdentifier(table)
+			if e != nil {
+				return e
+			}
+			columnName, e := QuoteIdentifier(col)
+			if e != nil {
+				return e
+			}
+			query := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE CHAR_LENGTH(%s)>?", tableName, columnName) // #nosec G202 -- both identifiers are validated from fixed migration metadata.
 			if err = conn.QueryRowContext(ctx, query, max).Scan(&count); err != nil {
 				return err
 			}

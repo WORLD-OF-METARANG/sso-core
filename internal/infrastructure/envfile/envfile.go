@@ -16,7 +16,7 @@ func Load() error {
 	if !explicit {
 		path = ".env"
 	}
-	_, err := os.Stat(path)
+	_, err := os.Stat(path) // #nosec G304 -- ENV_FILE is an operator-supplied deployment configuration path.
 	if errors.Is(err, os.ErrNotExist) && !explicit {
 		return nil
 	}

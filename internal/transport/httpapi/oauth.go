@@ -124,7 +124,8 @@ func (s *Server) oauthConsent(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		redirect(w, target, http.StatusFound)
+		w.Header().Set("Location", target)
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	respond(w, 200, map[string]any{"client": client, "scopes": scopes})

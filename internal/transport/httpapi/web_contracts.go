@@ -549,7 +549,7 @@ func (s *Server) flashErrors(w http.ResponseWriter, data []byte) {
 	mac := hmac.New(sha256.New, s.csrfKey)
 	mac.Write([]byte(value))
 	value += "." + hex.EncodeToString(mac.Sum(nil))
-	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Value: value, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: 120})
+	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 120})
 }
 
 func (s *Server) readFlash(w http.ResponseWriter, r *http.Request) {
@@ -558,7 +558,7 @@ func (s *Server) readFlash(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"errors": map[string]any{}})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	parts := strings.Split(cookie.Value, ".")
 	if len(parts) != 2 {
 		respond(w, 200, map[string]any{"errors": map[string]any{}})

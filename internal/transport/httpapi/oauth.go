@@ -84,7 +84,7 @@ func (s *Server) oauthConsent(w http.ResponseWriter, r *http.Request) {
 			// Carry the validated local authorization request across that redirect;
 			// the frontend resumes it through its same-origin OAuth proxy after login.
 			query := url.Values{"return_to": {r.URL.RequestURI()}}
-			http.Redirect(w, r, s.origin+"/login?"+query.Encode(), http.StatusFound) // nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- s.origin is a configured allowlisted origin; return_to is a same-origin local request URI.
+			redirect(w, s.origin+"/login?"+query.Encode(), http.StatusFound)
 		} else {
 			s.fail(w, err)
 		}
@@ -124,7 +124,7 @@ func (s *Server) oauthConsent(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		http.Redirect(w, r, target, http.StatusFound) // nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- target is produced by the validated OAuth authorization flow.
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	respond(w, 200, map[string]any{"client": client, "scopes": scopes})

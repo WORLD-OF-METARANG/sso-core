@@ -34,7 +34,7 @@ func (c PassportCipher) DecodeCookie(name, value string) (string, error) {
 	if err != nil {
 		return "", invalid
 	}
-	prefix := hmac.New(sha1.New, c.Key) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel's cookie format requires this legacy compatibility digest; the envelope MAC uses HMAC-SHA256.
+	prefix := hmac.New(sha1.New, c.Key)
 	prefix.Write([]byte(name + "v2"))
 	bound := hex.EncodeToString(prefix.Sum(nil)) + "|"
 	if len(plain) < len(bound) || !hmac.Equal(plain[:len(bound)], []byte(bound)) {
@@ -132,6 +132,6 @@ func LaravelPasswordMAC(hash string, literalAppKey []byte) string {
 }
 
 func SessionGuardHash() string {
-	sum := sha1.Sum([]byte("Illuminate\\Auth\\SessionGuard")) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel's session guard key is a fixed legacy interoperability value.
+	sum := sha1.Sum([]byte("Illuminate\\Auth\\SessionGuard"))
 	return hex.EncodeToString(sum[:])
 }

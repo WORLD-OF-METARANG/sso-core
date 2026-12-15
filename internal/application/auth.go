@@ -134,7 +134,7 @@ func (a *Auth) AuthenticatePassword(ctx context.Context, email, password string)
 	// Run bcrypt even for unknown accounts to reduce account enumeration by timing.
 	hash := u.PasswordHash
 	if errors.Is(err, domain.ErrNotFound) {
-		hash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy" // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash -- fixed public bcrypt dummy used only for constant-time unknown-account checks.
+		hash = security.DummyPasswordHash()
 	}
 	valid := a.Passwords.Matches(hash, password)
 	if err != nil || !valid {

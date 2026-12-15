@@ -169,7 +169,7 @@ func token(r *http.Request) string {
 	return ""
 }
 func (s *Server) setSession(w http.ResponseWriter, value string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.SessionTTL.Seconds())})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.SessionTTL.Seconds())})
 }
 func (s *Server) protected(verified bool, next func(http.ResponseWriter, *http.Request, domain.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -250,7 +250,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if remember {
-		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.RememberSessionTTL().Seconds())})
+		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int(s.auth.RememberSessionTTL().Seconds())})
 	} else {
 		s.setSession(w, t)
 	}
@@ -270,7 +270,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, u domain.User) {
 		s.fail(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	respond(w, 200, map[string]string{"message": "Logged out successfully"})
 }
 func (s *Server) account(w http.ResponseWriter, r *http.Request, u domain.User) {
@@ -531,7 +531,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 					}
 					// Refresh the browser deadline too; remember cookies retain their
 					// fixed database expiry instead of gaining another full lifetime.
-					http.SetCookie(w, &http.Cookie{Name: cookieName, Value: cookie.Value, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int((until.Sub(now) + time.Second - 1) / time.Second)})
+					http.SetCookie(w, &http.Cookie{Name: cookieName, Value: cookie.Value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int((until.Sub(now) + time.Second - 1) / time.Second)})
 				}
 			}
 		}

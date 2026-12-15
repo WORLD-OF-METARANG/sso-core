@@ -145,7 +145,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request, u domain
 			s.consentError(w, err)
 			return
 		}
-		http.Redirect(w, r, target, http.StatusFound)
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	var in application.Authorization

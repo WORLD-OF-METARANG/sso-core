@@ -86,7 +86,7 @@ func (s *Server) registerLegacyRoutes(m *documentedMux) {
 					return
 				}
 			}
-			http.Redirect(w, r, s.origin+r.URL.RequestURI(), 302)
+			redirect(w, s.origin+r.URL.RequestURI(), http.StatusFound)
 		})
 	}
 	m.ServeMux.HandleFunc("GET /password/reset/{token}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, s.origin+r.URL.RequestURI(), 302) })

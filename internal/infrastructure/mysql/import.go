@@ -10,7 +10,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -313,25 +312,16 @@ func (s *Store) ImportLaravelWithOptions(ctx context.Context, source *sql.DB, me
 			rows.Close()
 			return report, fmt.Errorf("media %d escapes configured root", id)
 		}
-		info, e := os.Stat(absPath)
-		if e != nil {
-			rows.Close()
-			return report, e
-		}
 		limit := 1 << 20
 		validate := domain.ValidateImage
 		if kind != "avatars" {
 			limit = domain.MaxDocumentBytes
 			validate = domain.ValidateDocument
 		}
-		if info.Size() > int64(limit) {
-			rows.Close()
-			return report, fmt.Errorf("media %d exceeds %d bytes", id, limit)
-		}
-		data, e := os.ReadFile(absPath) // #nosec G304 -- absPath is required to remain under the validated media root above.
+		data, e := readImportMedia(absRoot, relative, limit)
 		if e != nil {
 			rows.Close()
-			return report, e
+			return report, fmt.Errorf("media %d: %w", id, e)
 		}
 		if reason := validate(filename, data); reason != "" {
 			rows.Close()

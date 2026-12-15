@@ -13,8 +13,7 @@ import (
 func (s *Server) registerDeviceRoutes(m *documentedMux) {
 	m.HandleFunc("GET /oauth/device", func(w http.ResponseWriter, r *http.Request) {
 		if code := r.URL.Query().Get("user_code"); code != "" {
-			// nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- s.origin is a configured allowlisted origin; code is encoded as a query value.
-			http.Redirect(w, r, s.origin+"/oauth/device/authorize?"+url.Values{"user_code": {code}}.Encode(), 302)
+			http.Redirect(w, r, s.origin+"/oauth/device/authorize?"+url.Values{"user_code": {code}}.Encode(), 302) // nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- s.origin is a configured allowlisted origin; code is encoded as a query value.
 			return
 		}
 		respond(w, 500, map[string]string{"message": "Server Error"})

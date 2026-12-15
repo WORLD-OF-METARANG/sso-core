@@ -50,8 +50,7 @@ func LoadAppKey(value, path string) ([]byte, error) {
 	return key, closeErr
 }
 func EmailFingerprint(email string) string {
-	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel verification URLs require this legacy identifier; the URL signature uses HMAC-SHA256.
-	sum := sha1.Sum([]byte(email))
+	sum := sha1.Sum([]byte(email)) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel verification URLs require this legacy identifier; the URL signature uses HMAC-SHA256.
 	return hex.EncodeToString(sum[:])
 }
 func SignedVerificationURL(origin string, id int64, email string, until time.Time, key []byte) string {

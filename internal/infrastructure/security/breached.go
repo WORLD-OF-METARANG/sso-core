@@ -31,8 +31,7 @@ func (b BreachedPasswords) Compromised(ctx context.Context, password string) (co
 			compromised, failure = false, nil
 		}
 	}()
-	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- HaveIBeenPwned's k-anonymity API requires SHA-1 as a lookup identifier, never for password storage.
-	h := sha1.Sum([]byte(password))
+	h := sha1.Sum([]byte(password)) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- HaveIBeenPwned's k-anonymity API requires SHA-1 as a lookup identifier, never for password storage.
 	hash := strings.ToUpper(hex.EncodeToString(h[:]))
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, b.URL+"/range/"+hash[:5], nil)
 	if err != nil {

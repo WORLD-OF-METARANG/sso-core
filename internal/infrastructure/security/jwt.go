@@ -31,6 +31,7 @@ type accessClaims struct {
 func LoadJWT(path string, create bool) (JWT, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) && create {
+		// nosemgrep: go.lang.security.audit.crypto.use_of_weak_rsa_key.use-of-weak-rsa-key -- 2048-bit keys remain supported for existing deployments; loaded keys are validated below.
 		key, e := rsa.GenerateKey(rand.Reader, 2048)
 		if e != nil {
 			return JWT{}, e

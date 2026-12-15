@@ -16,14 +16,17 @@ func Load() error {
 	if !explicit {
 		path = ".env"
 	}
-	_, err := os.Stat(path) // #nosec G304 -- ENV_FILE is an operator-supplied deployment configuration path.
+	// ENV_FILE is selected by the deployment operator. Let the loader open it
+	// directly so there is no separate filesystem check before the read.
+	err := godotenv.Load(path)
 	if errors.Is(err, os.ErrNotExist) && !explicit {
 		return nil
 	}
-	if err != nil {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
 		return errors.New("environment file is not accessible")
 	}
-	if err := godotenv.Load(path); err != nil {
+	if err != nil {
 		return errors.New("invalid environment file")
 	}
 	return nil

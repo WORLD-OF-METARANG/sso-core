@@ -162,7 +162,8 @@ func (s *Server) csrfCookie(w http.ResponseWriter, r *http.Request) {
 	mac.Write([]byte(token))
 	signed := token + "." + hex.EncodeToString(mac.Sum(nil))
 	http.SetCookie(w, &http.Cookie{Name: "paradise_csrf", Value: signed, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
-	http.SetCookie(w, &http.Cookie{Name: "XSRF-TOKEN", Value: signed, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-httponly.cookie-missing-httponly -- Double-submit CSRF token is intentionally readable by SPA JavaScript; the session cookie remains HttpOnly.
+	http.SetCookie(w, &http.Cookie{Name: "XSRF-TOKEN", Value: signed, Path: "/", Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
 	w.WriteHeader(204)
 }
 

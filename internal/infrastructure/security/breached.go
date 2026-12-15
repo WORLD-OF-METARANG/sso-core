@@ -31,6 +31,7 @@ func (b BreachedPasswords) Compromised(ctx context.Context, password string) (co
 			compromised, failure = false, nil
 		}
 	}()
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- HIBP's k-anonymity API requires SHA-1 prefixes; this is never used for storage or authentication.
 	h := sha1.Sum([]byte(password))
 	hash := strings.ToUpper(hex.EncodeToString(h[:]))
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, b.URL+"/range/"+hash[:5], nil)

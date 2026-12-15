@@ -132,6 +132,7 @@ func LaravelPasswordMAC(hash string, literalAppKey []byte) string {
 }
 
 func SessionGuardHash() string {
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Required for Laravel session compatibility.
 	sum := sha1.Sum([]byte("Illuminate\\Auth\\SessionGuard"))
 	return hex.EncodeToString(sum[:])
 }

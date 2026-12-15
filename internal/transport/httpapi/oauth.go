@@ -176,7 +176,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request, u domain
 		return
 	}
 	if r.URL.Path == "/oauth/authorize" {
-		http.Redirect(w, r, target, http.StatusFound)
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	respond(w, 200, map[string]string{"redirect": target})

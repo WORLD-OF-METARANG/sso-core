@@ -1,6 +1,6 @@
 module github.com/iranpsc/SSO-Paradise-Supply-Chain-Go
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0

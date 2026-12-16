@@ -53,7 +53,13 @@ func (s *Store) Cleanup(ctx context.Context, now time.Time, apply bool) (Cleanup
 		result.DeletedUsers += n
 	}
 	for _, table := range []string{"sessions", "actions", "challenges", "session_attributes", "registration_callbacks", "password_reset_tokens", "remember_tokens"} {
-		r, e := tx.ExecContext(ctx, "DELETE FROM `"+table+"` WHERE expires_at<=?", stamp(now))
+		identifier, e := quoteIdentifier(table)
+		if e != nil {
+			return result, e
+		}
+		// The identifier is validated against the SQL identifier grammar above;
+		// the timestamp remains a bound parameter.
+		r, e := tx.ExecContext(ctx, "DELETE FROM "+identifier+" WHERE expires_at<=?", stamp(now)) // #nosec G202 -- validated fixed table allowlist
 		if e != nil {
 			return result, e
 		}

@@ -87,7 +87,11 @@ func main() {
 		log.Fatal("Imported values differ from source")
 	}
 	if !runtimeOnly {
-		rows, err := source.QueryContext(ctx, "SELECT id,COALESCE(secret,'') FROM "+sourcePrefix+"oauth_clients")
+		prefix, err := mysql.QuoteIdentifier(sourcePrefix + "oauth_clients")
+		if err != nil {
+			log.Fatal("Invalid source client table")
+		}
+	rows, err := source.QueryContext(ctx, "SELECT id,COALESCE(secret,'') FROM "+prefix) // #nosec G202 G701 -- QuoteIdentifier restricts the table name to ASCII letters, digits and underscores before quoting.
 		if err != nil {
 			log.Fatal("Cannot read original clients")
 		}

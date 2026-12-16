@@ -29,7 +29,7 @@ func (s *Server) authenticate(r *http.Request, w http.ResponseWriter) (domain.Us
 		if name == s.auth.LegacyRememberCookie {
 			ttl = s.auth.RememberSessionTTL()
 		}
-		restored := &http.Cookie{Name: cookieName, Value: session, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: int(ttl.Seconds())}
+		restored := &http.Cookie{Name: cookieName, Value: session, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int(ttl.Seconds())}
 		http.SetCookie(w, restored)
 		r.AddCookie(restored)
 		return u, nil

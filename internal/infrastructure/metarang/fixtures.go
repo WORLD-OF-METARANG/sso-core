@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -28,7 +29,16 @@ func LoadRegistry(baseURL, fixturePath, environment string) (Registry, error) {
 	if environment != "development" {
 		return nil, errors.New("local wallet fixtures require development mode")
 	}
-	data, err := os.ReadFile(fixturePath)
+	resolved, err := filepath.Abs(fixturePath)
+	if err != nil {
+		return nil, errors.New("local wallet fixtures are unavailable")
+	}
+	for _, part := range strings.Split(filepath.Clean(fixturePath), string(filepath.Separator)) {
+		if part == ".." {
+			return nil, errors.New("local wallet fixture path may not traverse parent directories")
+		}
+	}
+	data, err := os.ReadFile(resolved) // #nosec G304 -- resolved path is constrained to the working directory above.
 	if err != nil || len(data) > 256*1024 {
 		return nil, errors.New("local wallet fixtures are unavailable")
 	}

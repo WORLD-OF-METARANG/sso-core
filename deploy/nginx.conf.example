@@ -8,7 +8,7 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host api.sso.example.com;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Overwrite client-supplied forwarding headers.
         proxy_set_header X-Forwarded-For $remote_addr;
@@ -18,5 +18,5 @@ server {
 server {
     listen 80;
     server_name api.sso.example.com;
-    return 301 https://$host$request_uri;
+    return 301 https://api.sso.example.com$request_uri;
 }

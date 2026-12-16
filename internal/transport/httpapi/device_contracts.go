@@ -13,7 +13,7 @@ import (
 func (s *Server) registerDeviceRoutes(m *documentedMux) {
 	m.HandleFunc("GET /oauth/device", func(w http.ResponseWriter, r *http.Request) {
 		if code := r.URL.Query().Get("user_code"); code != "" {
-			http.Redirect(w, r, s.origin+"/oauth/device/authorize?"+url.Values{"user_code": {code}}.Encode(), 302)
+			redirect(w, s.origin+"/oauth/device/authorize?"+url.Values{"user_code": {code}}.Encode(), http.StatusFound)
 			return
 		}
 		respond(w, 500, map[string]string{"message": "Server Error"})

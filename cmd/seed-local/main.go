@@ -70,7 +70,7 @@ func run() error {
 	}
 	file := filepath.Join(root, "credentials.json")
 	var m manifest
-	if data, err := os.ReadFile(file); err == nil {
+	if data, err := os.ReadFile(file); err == nil { // #nosec G304 -- file is a fixed path under var/test-data.
 		if err := json.Unmarshal(data, &m); err != nil {
 			return errors.New("invalid existing seed manifest")
 		}

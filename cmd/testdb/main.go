@@ -26,11 +26,12 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	command := "CREATE DATABASE `" + name + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
+	// name is restricted to the dedicated ephemeral database format above.
+	command := "CREATE DATABASE `" + name + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci" // #nosec G202 -- strict allowlist validation above
 	if *drop {
-		command = "DROP DATABASE IF EXISTS `" + name + "`"
+		command = "DROP DATABASE IF EXISTS `" + name + "`" // #nosec G202 -- strict allowlist validation above
 	}
-	if _, err = db.Exec(command); err != nil {
+	if _, err = db.Exec(command); err != nil { // #nosec G701 -- Only the validated, backtick-quoted E2E database identifier is interpolated.
 		log.Fatal(err)
 	}
 }

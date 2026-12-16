@@ -100,23 +100,17 @@ func (s *Store) AttachWallet(ctx context.Context, userID int64, address string) 
 // insert for the same address the winning owner is returned, matching the
 // re-check inside Laravel's resolveWalletUser transaction.
 func (s *Store) CreateWalletUser(ctx context.Context, address string, now time.Time) (domain.User, error) {
-	var u domain.User
+	// A locking lookup for a missing address can hold a gap lock while waiting
+	// for the member-code counter. Let the unique address index resolve races.
+	u, err := s.UserByWallet(ctx, address)
+	if !errors.Is(err, domain.ErrNotFound) {
+		return u, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return u, err
 	}
 	defer tx.Rollback()
-	var owner int64
-	err = tx.QueryRowContext(ctx, "SELECT user_id FROM wallets WHERE address=? FOR UPDATE", address).Scan(&owner)
-	if err == nil {
-		if err := tx.Rollback(); err != nil {
-			return u, err
-		}
-		return s.UserByWallet(ctx, address)
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return u, err
-	}
 	code, err := nextMemberCode(ctx, tx)
 	if err != nil {
 		return u, err

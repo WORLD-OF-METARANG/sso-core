@@ -41,7 +41,11 @@ func readPassportGrants(ctx context.Context, source *sql.Tx, users map[int64]boo
 		if !available[table] {
 			continue
 		}
-		rows, err := source.QueryContext(ctx, `SELECT id,user_id,client_id,COALESCE(scopes,'[]'),revoked,expires_at FROM `+table)
+		identifier, err := quoteIdentifier(table)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := source.QueryContext(ctx, `SELECT id,user_id,client_id,COALESCE(scopes,'[]'),revoked,expires_at FROM `+identifier) // #nosec G202 -- validated fixed table allowlist
 		if err != nil {
 			return nil, err
 		}

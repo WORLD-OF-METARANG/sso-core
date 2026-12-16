@@ -86,10 +86,12 @@ func (s *Server) registerLegacyRoutes(m *documentedMux) {
 					return
 				}
 			}
-			http.Redirect(w, r, s.origin+r.URL.RequestURI(), 302)
+			redirect(w, s.origin+r.URL.RequestURI(), http.StatusFound)
 		})
 	}
-	m.ServeMux.HandleFunc("GET /password/reset/{token}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, s.origin+r.URL.RequestURI(), 302) })
+	m.ServeMux.HandleFunc("GET /password/reset/{token}", func(w http.ResponseWriter, r *http.Request) {
+		redirect(w, s.origin+r.URL.RequestURI(), http.StatusFound)
+	})
 	m.HandleFunc("GET /up", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 }
 
@@ -159,8 +161,9 @@ func (s *Server) csrfCookie(w http.ResponseWriter, r *http.Request) {
 	mac := hmac.New(sha256.New, s.csrfKey)
 	mac.Write([]byte(token))
 	signed := token + "." + hex.EncodeToString(mac.Sum(nil))
-	http.SetCookie(w, &http.Cookie{Name: "paradise_csrf", Value: signed, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
-	http.SetCookie(w, &http.Cookie{Name: "XSRF-TOKEN", Value: signed, Path: "/", Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
+	http.SetCookie(w, &http.Cookie{Name: "paradise_csrf", Value: signed, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 7200})
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-httponly.cookie-missing-httponly -- Double-submit CSRF token is intentionally readable by SPA JavaScript; the session cookie remains HttpOnly.
+	http.SetCookie(w, &http.Cookie{Name: "XSRF-TOKEN", Value: signed, Path: "/", Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 7200}) // #nosec G124 -- Browser clients read this CSRF token to set X-XSRF-TOKEN.
 	w.WriteHeader(204)
 }
 
@@ -514,11 +517,11 @@ func (s *Server) legacyWeb3(next http.HandlerFunc, authenticated, verified bool)
 				if captured.status >= 400 {
 					message, _ := body["message"].(string)
 					s.flashErrors(w, mustJSON(map[string]any{"errors": map[string][]string{"wallet": {message}}}))
-					http.Redirect(w, r, s.legacyBack(r), 302)
+					redirect(w, s.legacyBack(r), http.StatusFound)
 					return
 				}
 				if target, ok := body["redirect"].(string); ok {
-					http.Redirect(w, r, target, 302)
+					redirect(w, target, http.StatusFound)
 					return
 				}
 			}
@@ -547,7 +550,7 @@ func (s *Server) flashErrors(w http.ResponseWriter, data []byte) {
 	mac := hmac.New(sha256.New, s.csrfKey)
 	mac.Write([]byte(value))
 	value += "." + hex.EncodeToString(mac.Sum(nil))
-	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Value: value, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode, MaxAge: 120})
+	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 120})
 }
 
 func (s *Server) readFlash(w http.ResponseWriter, r *http.Request) {
@@ -556,7 +559,7 @@ func (s *Server) readFlash(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"errors": map[string]any{}})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: "paradise_flash", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	parts := strings.Split(cookie.Value, ".")
 	if len(parts) != 2 {
 		respond(w, 200, map[string]any{"errors": map[string]any{}})

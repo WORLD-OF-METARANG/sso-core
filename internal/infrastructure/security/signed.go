@@ -3,7 +3,7 @@ package security
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- Laravel email fingerprints require SHA-1.
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -21,7 +21,7 @@ func LoadAppKey(value, path string) ([]byte, error) {
 		// its base64: prefix. Decoding it would break existing signed URLs.
 		return []byte(value), nil
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readPrivateFile(path)
 	if err == nil {
 		return raw, nil
 	}
@@ -35,22 +35,18 @@ func LoadAppKey(value, path string) ([]byte, error) {
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	err = createPrivateFile(path, key)
 	if errors.Is(err, os.ErrExist) {
-		return os.ReadFile(path)
+		return readPrivateFile(path)
 	}
 	if err != nil {
 		return nil, err
 	}
-	_, err = file.Write(key)
-	closeErr := file.Close()
-	if err != nil {
-		return nil, err
-	}
-	return key, closeErr
+	return key, nil
 }
 func EmailFingerprint(email string) string {
-	sum := sha1.Sum([]byte(email))
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel-compatible email fingerprint for legacy verification URLs.
+	sum := sha1.Sum([]byte(email)) // #nosec G401 -- Laravel email fingerprint format.
 	return hex.EncodeToString(sum[:])
 }
 func SignedVerificationURL(origin string, id int64, email string, until time.Time, key []byte) string {

@@ -84,7 +84,7 @@ func (s *Server) oauthConsent(w http.ResponseWriter, r *http.Request) {
 			// Carry the validated local authorization request across that redirect;
 			// the frontend resumes it through its same-origin OAuth proxy after login.
 			query := url.Values{"return_to": {r.URL.RequestURI()}}
-			http.Redirect(w, r, s.origin+"/login?"+query.Encode(), http.StatusFound)
+			redirect(w, s.origin+"/login?"+query.Encode(), http.StatusFound)
 		} else {
 			s.fail(w, err)
 		}
@@ -124,7 +124,8 @@ func (s *Server) oauthConsent(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		http.Redirect(w, r, target, http.StatusFound)
+		w.Header().Set("Location", target)
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	respond(w, 200, map[string]any{"client": client, "scopes": scopes})
@@ -145,7 +146,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request, u domain
 			s.consentError(w, err)
 			return
 		}
-		http.Redirect(w, r, target, http.StatusFound)
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	var in application.Authorization
@@ -175,7 +176,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request, u domain
 		return
 	}
 	if r.URL.Path == "/oauth/authorize" {
-		http.Redirect(w, r, target, http.StatusFound)
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	respond(w, 200, map[string]string{"redirect": target})

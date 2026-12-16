@@ -2,6 +2,16 @@ package security
 
 import "golang.org/x/crypto/bcrypt"
 
+var dummyPasswordHash = func() string {
+	hash, err := bcrypt.GenerateFromPassword([]byte("constant-time-dummy-password"), bcrypt.DefaultCost)
+	if err != nil {
+		panic(err)
+	}
+	return string(hash)
+}()
+
+func DummyPasswordHash() string { return dummyPasswordHash }
+
 type Bcrypt struct{ Cost int }
 
 func (b Bcrypt) Hash(password string) (string, error) {

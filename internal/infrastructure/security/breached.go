@@ -3,7 +3,7 @@ package security
 import (
 	"bufio"
 	"context"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- HIBP range lookups require SHA-1.
 	"encoding/hex"
 	"errors"
 	"io"
@@ -32,7 +32,7 @@ func (b BreachedPasswords) Compromised(ctx context.Context, password string) (co
 		}
 	}()
 	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- HIBP's k-anonymity API requires SHA-1 prefixes; this is never used for storage or authentication.
-	h := sha1.Sum([]byte(password))
+	h := sha1.Sum([]byte(password)) // #nosec G401 -- HIBP range lookup only.
 	hash := strings.ToUpper(hex.EncodeToString(h[:]))
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, b.URL+"/range/"+hash[:5], nil)
 	if err != nil {

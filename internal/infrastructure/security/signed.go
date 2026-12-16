@@ -3,7 +3,7 @@ package security
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- Laravel email fingerprints require SHA-1.
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -46,7 +46,7 @@ func LoadAppKey(value, path string) ([]byte, error) {
 }
 func EmailFingerprint(email string) string {
 	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Laravel-compatible email fingerprint for legacy verification URLs.
-	sum := sha1.Sum([]byte(email))
+	sum := sha1.Sum([]byte(email)) // #nosec G401 -- Laravel email fingerprint format.
 	return hex.EncodeToString(sum[:])
 }
 func SignedVerificationURL(origin string, id int64, email string, until time.Time, key []byte) string {

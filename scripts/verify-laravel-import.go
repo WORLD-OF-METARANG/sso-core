@@ -91,7 +91,7 @@ func main() {
 		if err != nil {
 			log.Fatal("Invalid source client table")
 		}
-		rows, err := source.QueryContext(ctx, "SELECT id,COALESCE(secret,'') FROM "+prefix) // #nosec G202 -- table name is validated before interpolation.
+	rows, err := source.QueryContext(ctx, "SELECT id,COALESCE(secret,'') FROM "+prefix) // #nosec G202 G701 -- QuoteIdentifier restricts the table name to ASCII letters, digits and underscores before quoting.
 		if err != nil {
 			log.Fatal("Cannot read original clients")
 		}

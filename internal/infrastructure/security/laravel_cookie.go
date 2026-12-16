@@ -5,7 +5,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- Legacy Laravel cookie and session formats require SHA-1.
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -133,6 +133,6 @@ func LaravelPasswordMAC(hash string, literalAppKey []byte) string {
 
 func SessionGuardHash() string {
 	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- Required for Laravel session compatibility.
-	sum := sha1.Sum([]byte("Illuminate\\Auth\\SessionGuard"))
+	sum := sha1.Sum([]byte("Illuminate\\Auth\\SessionGuard")) // #nosec G401 -- Legacy Laravel session guard identifier.
 	return hex.EncodeToString(sum[:])
 }

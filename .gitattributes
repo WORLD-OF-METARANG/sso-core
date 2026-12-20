@@ -13,3 +13,7 @@
 *.png binary
 *.gif binary
 *.ttf binary
+*.sql.gz binary
+*.dump binary
+*backup*.sql -diff
+

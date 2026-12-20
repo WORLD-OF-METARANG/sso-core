@@ -29,3 +29,19 @@ var/
 /deploy/production.env
 
 ./postman_collection.json
+
+# Database dumps and backup archives (SEC-SSO-01)
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sql.xz
+*.dump
+*.bak
+backups/
+
+# Preserve intentional schema-only SQL and migration files
+!internal/infrastructure/mysql/*.sql
+!internal/infrastructure/mysql/migrations/*.sql
+!internal/infrastructure/sqlite/*.sql
+!migrations/*.sql
+!database/migrations/*.sql

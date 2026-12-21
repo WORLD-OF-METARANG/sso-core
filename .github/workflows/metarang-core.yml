@@ -34,6 +34,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
+      issues: read
       pull-requests: write
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-domain-pr-gates.yml@v2
 
@@ -41,6 +42,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
+      issues: write
       pull-requests: write
       security-events: write
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-security-gate.yml@v2

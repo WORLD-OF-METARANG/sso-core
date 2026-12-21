@@ -13,7 +13,7 @@ on:
   issues:
     types: [opened, reopened]
 
-permissions: {}
+# Least-privilege permissions are scoped explicitly per job below (no broad top-level write scope).
 
 jobs:
   governance:

@@ -19,8 +19,11 @@ func TestMetarangCoreWorkflowSecurityAndQueueInvariants(t *testing.T) {
 	if strings.Contains(content, "\r\n") {
 		t.Fatalf("CRLF line ending detected in %s; strict LF required", wfPath)
 	}
-	if !strings.Contains(content, "permissions: {}") {
-		t.Fatalf("expected least-privilege top-level `permissions: {}` in %s", wfPath)
+	if strings.Contains(content, "\npermissions:\n") {
+		t.Fatalf("expected no broad top-level permissions block in %s; scope permissions per job", wfPath)
+	}
+	if strings.Count(content, "    permissions:\n") < 6 {
+		t.Fatalf("expected explicit per-job permissions blocks in %s", wfPath)
 	}
 	if !strings.Contains(content, "needs: [governance, security-gate]") {
 		t.Fatalf("expected sequential AI queue `needs: [governance, security-gate]` in %s", wfPath)

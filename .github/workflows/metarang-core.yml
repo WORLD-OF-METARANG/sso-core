@@ -1,5 +1,5 @@
 # ==============================================================================
-# WORLD-OF-METARANG — Unified Zero-Touch Repository Caller (v2.3.0)
+# WORLD-OF-METARANG — Unified Zero-Touch Repository Caller (v2.4.0)
 # Auto-provisioned by WORLD-OF-METARANG Governance App
 # ==============================================================================
 name: MetaRang Unified Governance & CI
@@ -13,15 +13,19 @@ on:
   issues:
     types: [opened, reopened]
 
-# Least-privilege permissions are scoped explicitly per job below (no broad top-level write scope).
+concurrency:
+  group: metarang-core-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least-privilege permissions are scoped explicitly per job below.
 
 jobs:
   governance:
     if: github.event_name == 'pull_request'
     permissions:
-      pull-requests: write
-      issues: read
       contents: read
+      issues: read
+      pull-requests: write
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-pr-governance.yml@v2
 
   auto-ci:
@@ -53,9 +57,8 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
       checks: write
-      issues: write
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-arbitration-gate.yml@v2
 
   ai-spec-gate:
